@@ -1,67 +1,6 @@
-import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
-import { corrupt, photos, portraitPhonePhoto, type TestFile } from './images';
-
-const preview = (page: Page) => page.getByRole('img', { name: /^Story preview/ });
-
-async function choose(page: Page, files: TestFile[]) {
-  await page.locator('input[type=file]').setInputFiles(files);
-}
-
-async function download(page: Page): Promise<Buffer> {
-  await page.getByRole('button', { name: 'Create image' }).click();
-  const [file] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('link', { name: 'Download' }).click(),
-  ]);
-  expect(file.suggestedFilename()).toBe('polaroid-story.png');
-  return readFile(await file.path());
-}
-
-function pngSize(png: Buffer) {
-  expect(png.subarray(1, 4).toString()).toBe('PNG');
-  return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
-}
-
-/** Mean difference per color channel (0-255) between the preview and a PNG. */
-function differenceFromPreview(page: Page, png: Buffer) {
-  return page.evaluate(async (data) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${data}`;
-    await image.decode();
-    const canvas = document.querySelector<HTMLCanvasElement>('.preview canvas');
-    if (!canvas) throw new Error('No preview');
-    const pixels = [image, canvas].map((source) => {
-      const small = document.createElement('canvas');
-      small.width = 180;
-      small.height = 320;
-      const context = small.getContext('2d');
-      if (!context) throw new Error('No canvas');
-      context.imageSmoothingQuality = 'high';
-      context.drawImage(source, 0, 0, 180, 320);
-      return context.getImageData(0, 0, 180, 320).data;
-    });
-    return pixels[0].reduce((sum, v, i) => sum + Math.abs(v - pixels[1][i]), 0) / pixels[0].length;
-  }, png.toString('base64'));
-}
-
-function pixel(page: Page, png: Buffer, x: number, y: number) {
-  return page.evaluate(
-    async ({ data, x, y }) => {
-      const image = new Image();
-      image.src = `data:image/png;base64,${data}`;
-      await image.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = image.width;
-      canvas.height = image.height;
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('No canvas');
-      context.drawImage(image, 0, 0);
-      return Array.from(context.getImageData(x, y, 1, 1).data);
-    },
-    { data: png.toString('base64'), x, y },
-  );
-}
+import { expect, test } from '@playwright/test';
+import { choose, differenceFromPreview, download, pixel, pngSize, preview } from './helpers';
+import { corrupt, photos, portraitPhonePhoto } from './images';
 
 test('photos and text become a 1080 x 1920 PNG that matches the preview', async ({ page }) => {
   const outgoing: string[] = [];
@@ -175,12 +114,26 @@ test('every control works from the keyboard and is easy to tap', async ({ page }
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Shuffle' })).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByLabel('Center text')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('radio', { name: 'Gray' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Cream' })).toBeChecked();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('link', { name: 'Download' })).toBeVisible();
 
-  for (const control of await page.locator('.button, textarea').all()) {
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('summary')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Select photo 1' }).press('Enter');
+  await expect(page.getByLabel('Caption for photo 1')).toBeVisible();
+
+  const controls = page.locator('.button, textarea, input[type=text], .backgrounds label, summary');
+  for (const control of await controls.all()) {
     const box = await control.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
     expect(box?.width).toBeGreaterThanOrEqual(44);

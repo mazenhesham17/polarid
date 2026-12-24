@@ -5,6 +5,7 @@ const PORT = 4173;
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
+  workers: '100%',
   use: { baseURL: `http://localhost:${PORT}` },
   projects: [
     { name: '1x', use: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 } },
