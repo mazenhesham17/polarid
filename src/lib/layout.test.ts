@@ -107,9 +107,16 @@ describe('createLayout', () => {
   });
 
   it('keeps at least 60% of every photo clear of the center card', () => {
-    everyLayout(true, (layout, label) => {
-      for (const p of layout) expect(clearOfTextCard(p), label).toBeGreaterThanOrEqual(0.6);
-    });
+    // Close calls are rare, so this checks many more seeds than the other tests.
+    for (const count of COUNTS) {
+      let least = 1;
+      for (let seed = 0; seed < 1000; seed++) {
+        for (const p of createLayout(ids(count), seed, true)) {
+          least = Math.min(least, clearOfTextCard(p));
+        }
+      }
+      expect(least, `${count} photos`).toBeGreaterThanOrEqual(0.6);
+    }
   });
 
   it('uses the 5 x 7 grid minus nine slots for 26 photos with text', () => {

@@ -6,6 +6,8 @@ import { createRandom } from './random';
 export const MAX_OFFSET = 25;
 export const MAX_ROTATION = 12;
 export const MIN_CLEAR = 0.6;
+/** Covers rotations that fall between the ones worstClear samples. */
+const CLEAR_MARGIN = 0.01;
 const MAX_SCALE = 3.4;
 
 /**
@@ -173,14 +175,14 @@ function keepOnCanvas({ x, y }: Point, scale: number): Point {
 function moveClear(slot: Point, scale: number, axis: 'x' | 'y'): Point {
   const moved = { ...slot };
   const away = Math.sign(slot[axis] - CENTER[axis]) || -1;
-  while (worstClear(moved, scale) < MIN_CLEAR) moved[axis] += away * 5;
+  while (worstClear(moved, scale) < MIN_CLEAR + CLEAR_MARGIN) moved[axis] += away * 5;
   return moved;
 }
 
 function worstClear(slot: Point, scale: number): number {
   const x = slot.x + Math.sign(TEXT_CARD.x - slot.x) * MAX_OFFSET;
   const y = slot.y + Math.sign(TEXT_CARD.y - slot.y) * MAX_OFFSET;
-  const rotations = [-1, -0.5, 0, 0.5, 1].map((r) => r * MAX_ROTATION);
+  const rotations = range(7).map((i) => (i / 3 - 1) * MAX_ROTATION);
   return Math.min(...rotations.map((rotation) => clearOfTextCard({ x, y, rotation, scale })));
 }
 
