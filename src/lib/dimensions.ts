@@ -21,4 +21,13 @@ export const TEXT_CARD = {
 } as const;
 
 export const MAX_PHOTOS = 30;
-export const DEFAULT_BACKGROUND = '#D1D1D1';
+
+export const BACKGROUNDS = [
+  { name: 'Gray', color: '#D1D1D1' },
+  { name: 'Cream', color: '#EFE4D2' },
+  { name: 'Blush', color: '#E3C5BF' },
+  { name: 'Sage', color: '#B9C4B1' },
+  { name: 'Sky', color: '#B5C7D3' },
+  { name: 'Charcoal', color: '#3A3A3A' },
+] as const;
+export const DEFAULT_BACKGROUND = BACKGROUNDS[0].color;

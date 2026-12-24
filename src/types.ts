@@ -18,4 +18,6 @@ export type Story = {
   text: string;
   background: string;
   seed: number;
+  /** True once a card was dragged: from then on only Shuffle moves cards. */
+  handPlaced: boolean;
 };
