@@ -5,17 +5,17 @@ export type History = {
   past: Story[];
   present: Story;
   future: Story[];
-  /** The text field being typed in. Its keystrokes together make one undo step. */
-  typing: string | null;
+  /** The field being typed in or photo being cropped. All its changes make one undo step. */
+  editing: string | null;
 };
 
-export type HistoryAction = StoryAction | { type: 'undo' } | { type: 'redo' } | { type: 'endTyping' };
+export type HistoryAction = StoryAction | { type: 'undo' } | { type: 'redo' } | { type: 'endEdit' };
 
 /** Old steps are dropped so that deleted and replaced photos do not pile up in memory. */
 const MAX_STEPS = 50;
 
 export function createHistory(seed: number): History {
-  return { past: [], present: createStory(seed), future: [], typing: null };
+  return { past: [], present: createStory(seed), future: [], editing: null };
 }
 
 export function historyReducer(history: History, action: HistoryAction): History {
@@ -28,24 +28,24 @@ export function historyReducer(history: History, action: HistoryAction): History
         past: past.slice(0, -1),
         present: previous,
         future: [present, ...future],
-        typing: null,
+        editing: null,
       };
     }
     case 'redo': {
       const [next, ...rest] = future;
       if (!next) return history;
-      return { past: [...past, present], present: next, future: rest, typing: null };
+      return { past: [...past, present], present: next, future: rest, editing: null };
     }
-    case 'endTyping':
-      return history.typing === null ? history : { ...history, typing: null };
+    case 'endEdit':
+      return history.editing === null ? history : { ...history, editing: null };
     default: {
       const next = storyReducer(present, action);
       if (next === present) return history;
-      const typing = fieldOf(action);
-      if (typing !== null && typing === history.typing) {
+      const editing = fieldOf(action);
+      if (editing !== null && editing === history.editing) {
         return { ...history, present: next, future: [] };
       }
-      return { past: [...past, present].slice(-MAX_STEPS), present: next, future: [], typing };
+      return { past: [...past, present].slice(-MAX_STEPS), present: next, future: [], editing };
     }
   }
 }
@@ -53,5 +53,6 @@ export function historyReducer(history: History, action: HistoryAction): History
 function fieldOf(action: StoryAction): string | null {
   if (action.type === 'setText') return 'text';
   if (action.type === 'setCaption') return `caption ${action.id}`;
+  if (action.type === 'setCrop') return `crop ${action.id}`;
   return null;
 }

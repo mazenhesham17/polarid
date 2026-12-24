@@ -1,9 +1,11 @@
 import type { Photo } from '../types';
+import { CENTERED } from './crop';
 
-const MAX_SIZE = 600;
+const MAX_SHORT_SIDE = 600;
+const MAX_ASPECT = 3;
 let nextId = 1;
 
-/** Decodes one file into an upright, square canvas. Rejects if it cannot be read. */
+/** Decodes one file into an upright, downscaled canvas. Rejects if it cannot be read. */
 async function importPhoto(file: File): Promise<Photo> {
   const url = URL.createObjectURL(file);
   const original = new Image();
@@ -15,25 +17,29 @@ async function importPhoto(file: File): Promise<Photo> {
     const side = Math.min(naturalWidth, naturalHeight);
     if (side === 0) throw new Error('The image has no size');
 
-    const size = Math.min(MAX_SIZE, side);
+    // Keep the whole photo, so that it can still be moved inside its frame. Only the
+    // far ends of extreme panoramas are cut, to limit memory.
+    const width = Math.min(naturalWidth, side * MAX_ASPECT);
+    const height = Math.min(naturalHeight, side * MAX_ASPECT);
+    const scale = Math.min(1, MAX_SHORT_SIDE / side);
     const image = document.createElement('canvas');
-    image.width = size;
-    image.height = size;
+    image.width = Math.round(width * scale);
+    image.height = Math.round(height * scale);
     const context = image.getContext('2d');
     if (!context) throw new Error('Canvas is not available');
     context.imageSmoothingQuality = 'high';
     context.drawImage(
       original,
-      (naturalWidth - side) / 2,
-      (naturalHeight - side) / 2,
-      side,
-      side,
+      (naturalWidth - width) / 2,
+      (naturalHeight - height) / 2,
+      width,
+      height,
       0,
       0,
-      size,
-      size,
+      image.width,
+      image.height,
     );
-    return { id: `photo-${nextId++}`, image, caption: '' };
+    return { id: `photo-${nextId++}`, image, crop: CENTERED, caption: '' };
   } finally {
     // Let go of the full-size photo before the next one is decoded.
     original.removeAttribute('src');

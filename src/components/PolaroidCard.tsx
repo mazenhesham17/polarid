@@ -1,5 +1,6 @@
 import type Konva from 'konva';
 import { Group, Image, Rect, Text } from 'react-konva';
+import { cropRect } from '../lib/crop';
 import { PHOTO_CARD } from '../lib/dimensions';
 import { measureIn, textStyle } from '../lib/fonts';
 import { fitLine } from '../lib/text';
@@ -56,7 +57,14 @@ export function PolaroidCard({ photo, placement, editing }: Props) {
         shadowBlur={16}
         shadowOffsetY={5}
       />
-      <Image image={photo.image} x={inset} y={inset} width={photoSize} height={photoSize} />
+      <Image
+        image={photo.image}
+        crop={cropRect(photo.image, photo.crop)}
+        x={inset}
+        y={inset}
+        width={photoSize}
+        height={photoSize}
+      />
       {photo.caption.trim() !== '' && <Caption text={photo.caption} />}
       {editing?.selected && (
         <Rect

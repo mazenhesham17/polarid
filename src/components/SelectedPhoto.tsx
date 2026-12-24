@@ -1,4 +1,6 @@
-import type { Photo } from '../types';
+import { useState } from 'react';
+import type { Crop, Photo } from '../types';
+import { CropEditor } from './CropEditor';
 import { FileButton } from './FileButton';
 
 type Props = {
@@ -6,7 +8,8 @@ type Props = {
   number: number;
   busy: boolean;
   onCaption: (caption: string) => void;
-  onEndTyping: () => void;
+  onCrop: (crop: Crop) => void;
+  onEndEdit: () => void;
   onReplace: (file: File) => void;
   onDelete: () => void;
   onDone: () => void;
@@ -14,6 +17,7 @@ type Props = {
 
 export function SelectedPhoto(props: Props) {
   const { photo, number, busy } = props;
+  const [adjusting, setAdjusting] = useState(false);
   return (
     <section className="selected" aria-label="Selected photo">
       <label className="field">
@@ -23,9 +27,20 @@ export function SelectedPhoto(props: Props) {
           dir="auto"
           value={photo.caption}
           onChange={(event) => props.onCaption(event.target.value)}
-          onBlur={props.onEndTyping}
+          onBlur={props.onEndEdit}
         />
       </label>
+      <button
+        type="button"
+        className="button"
+        aria-expanded={adjusting}
+        onClick={() => setAdjusting(!adjusting)}
+      >
+        {adjusting ? 'Close adjusting' : 'Adjust photo'}
+      </button>
+      {adjusting && (
+        <CropEditor photo={photo} onCrop={props.onCrop} onEndEdit={props.onEndEdit} />
+      )}
       <div className="row">
         <FileButton label="Replace" disabled={busy} onFiles={([file]) => props.onReplace(file)} />
         <button type="button" className="button" onClick={props.onDelete}>

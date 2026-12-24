@@ -18,7 +18,7 @@ type Props = {
   exported: ExportState;
   onPickFiles: (files: File[]) => void;
   onText: (text: string) => void;
-  onEndTyping: () => void;
+  onEndEdit: () => void;
   onBackground: (color: string) => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -74,7 +74,7 @@ export function Controls({ undoButton, ...props }: Props) {
           value={text}
           placeholder="Our summer in Cairo"
           onChange={(event) => props.onText(event.target.value)}
-          onBlur={props.onEndTyping}
+          onBlur={props.onEndEdit}
         />
       </label>
 

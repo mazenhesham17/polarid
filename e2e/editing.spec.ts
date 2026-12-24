@@ -199,6 +199,60 @@ async function previewPng(page: Page): Promise<Buffer> {
   return Buffer.from(url.split(',')[1], 'base64');
 }
 
+test('a photo can be moved and zoomed inside its frame', async ({ page }) => {
+  await page.goto('/');
+  await choose(page, [await portraitPhonePhoto(page)]); // 900 x 1200, red above blue
+  await page.getByText('Photos and captions (1)').click();
+  await page.getByRole('button', { name: 'Select photo 1' }).click();
+  const before = await picture(page);
+  await page.getByRole('button', { name: 'Adjust photo' }).click();
+
+  const frame = page.getByLabel(/^Photo position/);
+  await frame.scrollIntoViewIfNeeded();
+  const box = await frame.boundingBox();
+  if (!box) throw new Error('No frame');
+  // Where red turns into blue, as a share of the frame's height.
+  const edge = () =>
+    frame.evaluate((canvas: HTMLCanvasElement) => {
+      const data = canvas.getContext('2d')?.getImageData(280, 0, 1, 560).data ?? [];
+      let y = 0;
+      while (y < 560 && data[y * 4] > 128) y++;
+      return y / 560;
+    });
+  expect(await edge()).toBeCloseTo(0.5, 1);
+
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(middle.x, middle.y);
+  await page.mouse.down();
+  await page.mouse.move(middle.x, middle.y + box.height * 0.1, { steps: 4 });
+  await expect.poll(edge).toBeCloseTo(0.6, 1);
+  // The photo stops at its own edge, which is a sixth of the frame away.
+  await page.mouse.move(middle.x, middle.y + box.height * 2, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(edge).toBeCloseTo(2 / 3, 1);
+  const dragged = await picture(page);
+  expect(dragged).not.toBe(before);
+
+  // Zoomed in on the top, only red is left, in the export as well.
+  await page.getByLabel('Zoom').fill('4');
+  for (let i = 0; i < 20; i++) await frame.press('ArrowDown');
+  await expect.poll(edge).toBe(1);
+  const png = await download(page);
+  const [red, , blue] = await pixel(page, png, 540, 1080);
+  expect(red).toBeGreaterThan(200);
+  expect(blue).toBeLessThan(50);
+  await page.getByRole('button', { name: 'Reset position' }).click();
+  expect(await picture(page)).toBe(before);
+
+  while (await undo(page).isEnabled()) {
+    await undo(page).click();
+    if ((await picture(page)) === dragged) break;
+  }
+  expect(await picture(page)).toBe(dragged);
+  await undo(page).click(); // the whole drag is one step
+  expect(await picture(page)).toBe(before);
+});
+
 test('the background color reaches the export and can be undone', async ({ page }) => {
   await start(page, 1);
   await page.getByText('Charcoal').click();
@@ -251,5 +305,36 @@ test.describe('with a touch screen', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await undo(page).click();
     expect(await picture(page)).toBe(before);
+  });
+
+  test('two fingers zoom a photo inside its frame', async ({ page }) => {
+    await start(page, 1);
+    const center = await onPage(page, 540, 900);
+    await page.touchscreen.tap(center.x, center.y);
+    await page.getByRole('button', { name: 'Adjust photo' }).click();
+    const frame = page.getByLabel(/^Photo position/);
+    await frame.scrollIntoViewIfNeeded();
+    const box = await frame.boundingBox();
+    if (!box) throw new Error('No frame');
+    const fingers = (spread: number) =>
+      [-1, 1].map((side, id) => ({
+        id,
+        x: box.x + box.width * (0.5 + side * spread),
+        y: box.y + box.height / 2,
+      }));
+    const touch = await page.context().newCDPSession(page);
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', spread?: number) =>
+      touch.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: spread === undefined ? [] : fingers(spread),
+      });
+    await send('touchStart', 0.1);
+    for (const spread of [0.13, 0.16, 0.2]) await send('touchMove', spread);
+    await send('touchEnd');
+    await expect
+      .poll(async () => Number(await page.getByLabel('Zoom').inputValue()))
+      .toBeCloseTo(2, 1);
+    await undo(page).click();
+    await expect(page.getByLabel('Zoom')).toHaveValue('1');
   });
 });

@@ -5,7 +5,8 @@ import { createStory, MONTHS, storyReducer, type StoryAction } from './storyRedu
 const photos = (count: number, prefix = 'p'): Photo[] =>
   Array.from({ length: count }, (_, i) => ({
     id: `${prefix}${i}`,
-    image: {} as HTMLCanvasElement,
+    image: { width: 600, height: 800 } as HTMLCanvasElement,
+    crop: { x: 0.5, y: 0.5, zoom: 1 },
     caption: '',
   }));
 
@@ -122,11 +123,30 @@ describe('storyReducer', () => {
     expect(next.photos.map((p) => p.caption)).toEqual(['', 'Beach', '']);
   });
 
-  it('replaces an image and keeps the caption and position', () => {
-    const story = apply(withPhotos(3), { type: 'setCaption', id: 'p1', caption: 'Beach' });
+  it('crops one photo, within its edges', () => {
+    const story = withPhotos(3);
+    const crop = { x: 0.5, y: 0, zoom: 2 };
+    const next = apply(story, { type: 'setCrop', id: 'p1', crop });
+    expect(next.photos[1].crop).toEqual({ x: 0.5, y: 0.1875, zoom: 2 });
+    expect(next.photos[0]).toBe(story.photos[0]);
+    expect(next.placements).toBe(story.placements);
+    expect(apply(next, { type: 'setCrop', id: 'p1', crop })).toBe(next);
+  });
+
+  it('replaces an image, centers it, and keeps the caption and position', () => {
+    const story = apply(
+      withPhotos(3),
+      { type: 'setCaption', id: 'p1', caption: 'Beach' },
+      { type: 'setCrop', id: 'p1', crop: { x: 0.5, y: 0.4, zoom: 2 } },
+    );
     const image = { width: 1 } as HTMLCanvasElement;
     const next = apply(story, { type: 'replaceImage', id: 'p1', image });
-    expect(next.photos[1]).toEqual({ id: 'p1', image, caption: 'Beach' });
+    expect(next.photos[1]).toEqual({
+      id: 'p1',
+      image,
+      crop: { x: 0.5, y: 0.5, zoom: 1 },
+      caption: 'Beach',
+    });
     expect(at(next, 'p1')).toBe(at(story, 'p1'));
   });
 
@@ -154,6 +174,7 @@ describe('storyReducer', () => {
       { type: 'bringToFront', id },
       { type: 'movePhoto', id, x: 1, y: 1 },
       { type: 'setCaption', id, caption: 'x' },
+      { type: 'setCrop', id, crop: { x: 0.5, y: 0.5, zoom: 2 } },
       { type: 'replaceImage', id, image: {} as HTMLCanvasElement },
       { type: 'reorderPhoto', id, by: 1 },
       { type: 'deletePhoto', id },

@@ -121,11 +121,13 @@ export function App() {
       <div className="panel">
         {selectedId && selectedIndex >= 0 && (
           <SelectedPhoto
+            key={selectedId}
             photo={story.photos[selectedIndex]}
             number={selectedIndex + 1}
             busy={progress !== ''}
             onCaption={(caption) => dispatch({ type: 'setCaption', id: selectedId, caption })}
-            onEndTyping={() => dispatch({ type: 'endTyping' })}
+            onCrop={(crop) => dispatch({ type: 'setCrop', id: selectedId, crop })}
+            onEndEdit={() => dispatch({ type: 'endEdit' })}
             onReplace={(file) => void replacePhoto(selectedId, file)}
             onDelete={() => deletePhoto(selectedId)}
             onDone={() => setSelectedId(null)}
@@ -142,7 +144,7 @@ export function App() {
           exported={exported}
           onPickFiles={pickFiles}
           onText={(text) => dispatch({ type: 'setText', text })}
-          onEndTyping={() => dispatch({ type: 'endTyping' })}
+          onEndEdit={() => dispatch({ type: 'endEdit' })}
           onBackground={(background) => dispatch({ type: 'setBackground', background })}
           onUndo={() => dispatch({ type: 'undo' })}
           onRedo={() => dispatch({ type: 'redo' })}
@@ -171,7 +173,7 @@ export function App() {
             selectedId={selectedId}
             onSelect={select}
             onCaption={(id, caption) => dispatch({ type: 'setCaption', id, caption })}
-            onEndTyping={() => dispatch({ type: 'endTyping' })}
+            onEndEdit={() => dispatch({ type: 'endEdit' })}
             onReorder={(id, by) => dispatch({ type: 'reorderPhoto', id, by })}
             onDelete={deletePhoto}
             onFillMonths={() => dispatch({ type: 'fillMonths' })}
