@@ -2,7 +2,7 @@
 
 Turns 1-30 photos into one 1080 x 1920 story image: a pile of tilted polaroids with
 your text in the middle. Everything runs in the browser; photos never leave the device.
-See [SPEC.md](SPEC.md) for the full specification. Phase 1 is built.
+See [SPEC.md](SPEC.md) for the full specification. Phases 1 and 2 are built.
 
 ```bash
 npm install

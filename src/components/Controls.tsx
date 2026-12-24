@@ -1,5 +1,7 @@
-import type { ChangeEvent } from 'react';
+import type { Ref } from 'react';
 import { MAX_PHOTOS } from '../lib/dimensions';
+import { BackgroundPicker } from './BackgroundPicker';
+import { FileButton } from './FileButton';
 
 export type ExportState =
   | { status: 'idle' | 'working' | 'failed' }
@@ -8,41 +10,59 @@ export type ExportState =
 type Props = {
   photoCount: number;
   text: string;
+  background: string;
+  canUndo: boolean;
+  canRedo: boolean;
+  undoButton: Ref<HTMLButtonElement>;
   importing: boolean;
   exported: ExportState;
   onPickFiles: (files: File[]) => void;
   onText: (text: string) => void;
+  onEndTyping: () => void;
+  onBackground: (color: string) => void;
+  onUndo: () => void;
+  onRedo: () => void;
   onShuffle: () => void;
   onExport: () => void;
   onShare: (file: File) => void;
 };
 
-export function Controls(props: Props) {
+export function Controls({ undoButton, ...props }: Props) {
   const { photoCount, text, importing, exported } = props;
   const full = photoCount >= MAX_PHOTOS;
   const empty = photoCount === 0;
 
-  const pickFiles = (event: ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files ?? []);
-    event.target.value = ''; // so that picking the same files again still counts
-    if (files.length > 0) props.onPickFiles(files);
-  };
-
   return (
     <div className="controls">
       <div className="row">
-        <label className={empty ? 'button primary' : 'button'}>
-          <input
-            type="file"
-            accept="image/*"
-            multiple
-            disabled={importing || full}
-            onChange={pickFiles}
-          />
-          {empty ? 'Choose photos' : 'Add photos'}
-        </label>
+        <FileButton
+          label={empty ? 'Choose photos' : 'Add photos'}
+          multiple
+          primary={empty}
+          disabled={importing || full}
+          onFiles={props.onPickFiles}
+        />
         <button type="button" className="button" disabled={empty} onClick={props.onShuffle}>
           Shuffle
+        </button>
+      </div>
+      <div className="row">
+        <button
+          type="button"
+          className="button"
+          ref={undoButton}
+          disabled={!props.canUndo}
+          onClick={props.onUndo}
+        >
+          Undo
+        </button>
+        <button
+          type="button"
+          className="button"
+          disabled={!props.canRedo}
+          onClick={props.onRedo}
+        >
+          Redo
         </button>
       </div>
 
@@ -54,8 +74,11 @@ export function Controls(props: Props) {
           value={text}
           placeholder="Our summer in Cairo"
           onChange={(event) => props.onText(event.target.value)}
+          onBlur={props.onEndTyping}
         />
       </label>
+
+      <BackgroundPicker value={props.background} onChange={props.onBackground} />
 
       <div className="row">
         {exported.status === 'ready' ? (
