@@ -42,10 +42,9 @@ export function StoryPreview({ story, selectedId, onSelect, onMove }: Props) {
     <div className="preview" ref={frame} role="img" aria-label={label}>
       {width > 0 && (
         <Stage width={width} height={STORY.height * scale} scaleX={scale} scaleY={scale}>
-          {/* Text is measured while rendering, so start over when a font arrives. */}
           <StoryScene
-            key={fontVersion}
             story={shown}
+            fontVersion={fontVersion}
             editing={{
               selectedId: draggedId ?? selectedId,
               onSelect,
