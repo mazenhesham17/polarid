@@ -12,11 +12,21 @@ export type SceneEditing = {
   onMove: (id: string, x: number, y: number) => void;
 };
 
+type Props = {
+  story: Story;
+  /**
+   * Changes when a font arrives. Text is measured while rendering, so it then starts
+   * over. Only the text: replacing a photo's card would cancel a drag in progress.
+   */
+  fontVersion?: number;
+  editing?: SceneEditing;
+};
+
 /**
  * The whole story in story coordinates. Both the preview and the export draw this;
  * only the preview passes editing, which adds the selection outline and dragging.
  */
-export function StoryScene({ story, editing }: { story: Story; editing?: SceneEditing }) {
+export function StoryScene({ story, fontVersion, editing }: Props) {
   const photos = new Map(story.photos.map((photo) => [photo.id, photo]));
   const deselect = editing && (() => editing.onSelect(null));
   return (
@@ -38,6 +48,7 @@ export function StoryScene({ story, editing }: { story: Story; editing?: SceneEd
             key={id}
             photo={photo}
             placement={placement}
+            fontVersion={fontVersion}
             editing={
               editing && {
                 selected: editing.selectedId === id,
@@ -49,7 +60,7 @@ export function StoryScene({ story, editing }: { story: Story; editing?: SceneEd
           />
         );
       })}
-      {hasText(story) && <TextCard text={story.text} onTap={deselect} />}
+      {hasText(story) && <TextCard key={fontVersion} text={story.text} onTap={deselect} />}
     </Layer>
   );
 }

@@ -102,6 +102,38 @@ test('a photo dragged off the edge can still be grabbed', async ({ page }) => {
   expect(await picture(page)).not.toBe(atEdge);
 });
 
+for (const moment of ['before', 'after'] as const) {
+  test(`a font arriving just ${moment} a drag starts does not cancel it`, async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\.woff2?$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto('/');
+    await choose(page, [await portraitPhonePhoto(page)]); // red above blue
+    await expect(preview(page)).toHaveAccessibleName(/1 photo/);
+    const from = await onPage(page, 540, 900);
+    const to = await onPage(page, 540, 1500);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    if (moment === 'after') await page.mouse.move(from.x, from.y + 20, { steps: 3 });
+
+    const loaded = page.evaluate(
+      () => new Promise((resolve) => document.fonts.addEventListener('loadingdone', resolve)),
+    );
+    release();
+    await loaded;
+    await picture(page); // lets the story redraw with the new font
+    await page.mouse.move(to.x, to.y, { steps: 3 });
+    await page.mouse.up();
+    await expect(page.getByLabel('Caption for photo 1')).toBeVisible();
+    const [red, , blue] = await pixel(page, await previewPng(page), 540, 1200);
+    expect(red).toBeGreaterThan(200);
+    expect(blue).toBeLessThan(50);
+  });
+}
+
 test('tapping selects a photo; the outline is not exported', async ({ page }) => {
   await start(page, 5);
   const outlinePixels = (source: string) =>

@@ -18,12 +18,17 @@ export type CardEditing = {
   onMove: (x: number, y: number) => void;
 };
 
-type Props = { photo: Photo; placement: Placement; editing?: CardEditing };
+type Props = {
+  photo: Photo;
+  placement: Placement;
+  fontVersion?: number;
+  editing?: CardEditing;
+};
 
 const keepInside = (event: Konva.KonvaEventObject<DragEvent>) =>
   event.target.position(insideStory(event.target.position()));
 
-export function PolaroidCard({ photo, placement, editing }: Props) {
+export function PolaroidCard({ photo, placement, fontVersion, editing }: Props) {
   const { x, y, rotation, scale } = placement;
   return (
     <Group
@@ -65,7 +70,7 @@ export function PolaroidCard({ photo, placement, editing }: Props) {
         width={photoSize}
         height={photoSize}
       />
-      {photo.caption.trim() !== '' && <Caption text={photo.caption} />}
+      {photo.caption.trim() !== '' && <Caption key={fontVersion} text={photo.caption} />}
       {editing?.selected && (
         <Rect
           width={width}
