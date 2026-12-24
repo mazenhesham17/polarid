@@ -1,6 +1,7 @@
+import { CENTERED, limitCrop } from '../lib/crop';
 import { DEFAULT_BACKGROUND, MAX_PHOTOS, STORY } from '../lib/dimensions';
 import { createLayout } from '../lib/layout';
-import type { Photo, Placement, Story } from '../types';
+import type { Crop, Photo, Placement, Story } from '../types';
 
 export type StoryAction =
   | { type: 'addPhotos'; photos: Photo[] }
@@ -10,6 +11,7 @@ export type StoryAction =
   | { type: 'bringToFront'; id: string }
   | { type: 'movePhoto'; id: string; x: number; y: number }
   | { type: 'setCaption'; id: string; caption: string }
+  | { type: 'setCrop'; id: string; crop: Crop }
   | { type: 'fillMonths' }
   | { type: 'reorderPhoto'; id: string; by: -1 | 1 }
   | { type: 'replaceImage'; id: string; image: HTMLCanvasElement }
@@ -79,7 +81,15 @@ export function storyReducer(story: Story, action: StoryAction): Story {
     case 'setCaption':
       return changePhoto(story, action.id, { caption: action.caption });
     case 'replaceImage':
-      return changePhoto(story, action.id, { image: action.image });
+      return changePhoto(story, action.id, { image: action.image, crop: CENTERED });
+    case 'setCrop': {
+      const photo = story.photos.find((p) => p.id === action.id);
+      if (!photo) return story;
+      const crop = limitCrop(photo.image, action.crop);
+      const { x, y, zoom } = photo.crop;
+      if (crop.x === x && crop.y === y && crop.zoom === zoom) return story;
+      return changePhoto(story, action.id, { crop });
+    }
     case 'fillMonths': {
       if (story.photos.every((photo, i) => photo.caption === (MONTHS[i] ?? photo.caption))) {
         return story;
@@ -126,7 +136,13 @@ function changePhoto(story: Story, id: string, change: Partial<Photo>): Story {
   const photo = story.photos.find((p) => p.id === id);
   if (!photo) return story;
   const changed = { ...photo, ...change };
-  if (changed.caption === photo.caption && changed.image === photo.image) return story;
+  if (
+    changed.caption === photo.caption &&
+    changed.image === photo.image &&
+    changed.crop === photo.crop
+  ) {
+    return story;
+  }
   return { ...story, photos: story.photos.map((p) => (p === photo ? changed : p)) };
 }
 

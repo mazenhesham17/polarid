@@ -1,6 +1,14 @@
+/** Which square part of a photo shows in its frame. */
+export type Crop = {
+  x: number; // center, as a share (0-1) of the photo's width and height
+  y: number;
+  zoom: number; // 1 is the largest square that fits the photo
+};
+
 export type Photo = {
   id: string;
-  image: HTMLCanvasElement; // square, at most 600 x 600
+  image: HTMLCanvasElement; // the whole photo, short side at most 600
+  crop: Crop;
   caption: string;
 };
 

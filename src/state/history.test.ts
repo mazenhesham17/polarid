@@ -4,7 +4,8 @@ import { createHistory, historyReducer, type History, type HistoryAction } from 
 
 const photos: Photo[] = ['a', 'b', 'c'].map((id) => ({
   id,
-  image: {} as HTMLCanvasElement,
+  image: { width: 600, height: 800 } as HTMLCanvasElement,
+  crop: { x: 0.5, y: 0.5, zoom: 1 },
   caption: '',
 }));
 
@@ -19,6 +20,7 @@ const edits: HistoryAction[] = [
   { type: 'setBackground', background: '#3A3A3A' },
   { type: 'movePhoto', id: 'a', x: 1, y: 2 },
   { type: 'setCaption', id: 'a', caption: 'x' },
+  { type: 'setCrop', id: 'a', crop: { x: 0.5, y: 0.4, zoom: 2 } },
   { type: 'fillMonths' },
   { type: 'reorderPhoto', id: 'a', by: 1 },
   { type: 'replaceImage', id: 'a', image: {} as HTMLCanvasElement },
@@ -68,7 +70,7 @@ describe('historyReducer', () => {
     const typed = run(before, { type: 'setText', text: 'H' }, { type: 'setText', text: 'Hi' });
     expect(run(typed, { type: 'undo' }).present).toBe(before.present);
 
-    const again = run(typed, { type: 'endTyping' }, { type: 'setText', text: 'Hi!' });
+    const again = run(typed, { type: 'endEdit' }, { type: 'setText', text: 'Hi!' });
     expect(run(again, { type: 'undo' }).present.text).toBe('Hi');
 
     const captions = run(
@@ -78,6 +80,19 @@ describe('historyReducer', () => {
       { type: 'undo' },
     );
     expect(captions.present.photos.map((p) => p.caption)).toEqual(['x', '', '']);
+  });
+
+  it('treats one drag inside the frame as one step', () => {
+    const before = start();
+    const crop = (zoom: number): HistoryAction => ({
+      type: 'setCrop',
+      id: 'a',
+      crop: { x: 0.5, y: 0.5, zoom },
+    });
+    const once = run(before, crop(2), crop(2.5), { type: 'endEdit' });
+    expect(run(once, { type: 'undo' }).present).toBe(before.present);
+    const twice = run(once, crop(3), { type: 'undo' });
+    expect(twice.present).toBe(once.present);
   });
 
   it('forgets undone steps after a new edit, but not after an edit without effect', () => {

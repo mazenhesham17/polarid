@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { drawCropped } from '../lib/crop';
 import type { Photo } from '../types';
 
 type Props = {
@@ -6,7 +7,7 @@ type Props = {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onCaption: (id: string, caption: string) => void;
-  onEndTyping: () => void;
+  onEndEdit: () => void;
   onReorder: (id: string, by: -1 | 1) => void;
   onDelete: (id: string) => void;
   onFillMonths: () => void;
@@ -28,7 +29,7 @@ export function PhotoList(props: Props) {
           return (
             <li key={photo.id}>
               <div className="photo">
-                <Thumbnail image={photo.image} />
+                <Thumbnail photo={photo} />
                 <label className="field">
                   <span>Photo {i + 1} caption</span>
                   <input
@@ -36,7 +37,7 @@ export function PhotoList(props: Props) {
                     dir="auto"
                     value={photo.caption}
                     onChange={(event) => props.onCaption(photo.id, event.target.value)}
-                    onBlur={props.onEndTyping}
+                    onBlur={props.onEndEdit}
                   />
                 </label>
               </div>
@@ -87,10 +88,10 @@ export function PhotoList(props: Props) {
 
 const THUMBNAIL = 128;
 
-function Thumbnail({ image }: { image: HTMLCanvasElement }) {
+function Thumbnail({ photo: { image, crop } }: { photo: Photo }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    canvas.current?.getContext('2d')?.drawImage(image, 0, 0, THUMBNAIL, THUMBNAIL);
-  }, [image]);
+    if (canvas.current) drawCropped(canvas.current, image, crop);
+  }, [image, crop]);
   return <canvas ref={canvas} width={THUMBNAIL} height={THUMBNAIL} aria-hidden="true" />;
 }
